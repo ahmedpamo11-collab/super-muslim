@@ -1,0 +1,16 @@
+{
+  "name": "تحدي سوبر مسلم",
+  "short_name": "سوبر مسلم",
+  "description": "تابع أوراد دورة سوبر مسلم يوم بيوم لمدة 8 أسابيع",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a1530",
+  "theme_color": "#0a1530",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
