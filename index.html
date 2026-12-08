@@ -29,6 +29,7 @@
    LAYOUT: one 600px phone column: status hero, today, week strip, the day checklist, medals. */
 :root{color-scheme:dark;--bg:#0a1530;--bg2:#10224a;--card:#132955;--card2:#1a3568;--line:rgba(190,205,240,.13);--ink:#f2f5fc;--ink2:#bcc7e2;--muted:#8a97ba;--gold:#f6b72a;--gold2:#ffd96b;--goldink:#2b1b00;--ok:#46d39d;--danger:#ff7a7a;--hand:"Amiri","Noto Naskh Arabic",serif;--logo:"Lalezar","Readex Pro",sans-serif}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{background:var(--bg)}
 body{margin:0;background:radial-gradient(120% 60% at 50% -10%,#1c3b7a 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.75 "Readex Pro","Noto Sans Arabic",system-ui,Tahoma,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 button,input{font:inherit;color:inherit}button{cursor:pointer}h1,h2,h3,p{margin:0}
@@ -104,6 +105,26 @@ svg{flex:none}
 .wrow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.wrow .field{flex:1 1 180px}
 </style>
 <section class="card" id="today"></section>
+
+<style>
+.board h2{font-size:18px;font-weight:700}
+.join{display:grid;gap:10px}
+.join p{color:var(--ink2);font-size:14.5px;line-height:1.8}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;color:var(--ink);line-height:1.6;cursor:pointer}
+.chk input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--gold);flex:none}
+.priv{font-size:13px;color:var(--muted);line-height:1.75;padding:10px 12px;border-radius:12px;background:rgba(5,12,30,.35);border:1px solid var(--line)}
+.lnk{border:0;background:none;padding:6px 0;color:var(--ink2);font-weight:600;text-decoration:underline;text-underline-offset:3px;justify-self:start}
+.rows{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.rows li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:rgba(5,12,30,.3);border:1px solid var(--line)}
+.rows li.me{border-color:var(--gold);background:rgba(246,183,42,.12)}
+.rk{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:rgba(255,255,255,.08);color:var(--ink2)}
+.rows li:nth-child(1) .rk{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--goldink)}
+.rows li:nth-child(2) .rk{background:#d9e1f2;color:#1b2440}.rows li:nth-child(3) .rk{background:#e0a26b;color:#2b1600}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp{font-weight:700;color:var(--gold2);white-space:nowrap}.pp small{color:var(--muted);font-weight:500;font-size:12px}
+.myrank{margin-top:10px;font-size:14px;color:var(--ink2)}
+</style>
+<section class="card board" id="board" hidden></section>
 
 <style>
 .strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-16px;padding:2px 16px 6px;scrollbar-width:none}
@@ -187,6 +208,12 @@ dialog::backdrop{background:rgba(2,6,18,.7)}
   <form class="sb" id="setForm">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2 id="dlgT">الإعدادات</h2><button type="button" class="ibtn" data-act="close" aria-label="اقفل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <label class="field">يوم بداية التحدي<input type="date" class="inp" id="sStart"></label>
+    <div class="field" id="shareBox" hidden>المشاركة في التحدي
+      <input class="inp" id="sName" maxlength="40" autocomplete="name" placeholder="اسمك اللي هيظهر">
+      <label class="chk"><input type="checkbox" id="sShare">شارك نقاطي وأيامي مع مشرف التحدي</label>
+      <label class="chk"><input type="checkbox" id="sHide">اخفي اسمي من ترتيب أعلى 10</label>
+      <p class="muted">لو وقفت المشاركة، اسمك وتقدمك هيتمسحوا من عند المشرف.</p>
+    </div>
     <p class="muted">من اليوم ده بحسب ورد النهارده وسلسلة الأيام المتتالية.</p>
     <div class="field">الحفظ<p class="note" id="sNote"></p></div>
     <div class="field" id="bkBox" hidden>نسخة احتياطية من تقدمك
@@ -217,6 +244,9 @@ dialog::backdrop{background:rgba(2,6,18,.7)}
 const $ = s => document.querySelector(s);
 const PL = 'https://www.youtube.com/playlist?list=PL1i_D1Vw3d5OT17r7XZcqgPcccmwG0_4Z';
 const KEY = 'sm.challenge.v1';
+const API = ''; // رابط Google Apps Script بتاع الشيت. فاضي = من غير ترتيب ولا متابعة.
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const newId = () => 'u' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -355,6 +385,7 @@ function setSync(s) {
 function save() {
   S.upd = Date.now();
   cache.set();
+  queuePush();
   if (C.mode !== 'cloud') return;
   C.dirty = true; setSync('saving');
   clearTimeout(C.timer);
@@ -378,8 +409,44 @@ async function flush() {
 function clean(d) {
   return {start: typeof d.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.start) ? d.start : null,
     t: d.t && typeof d.t === 'object' ? Object.fromEntries(Object.entries(d.t).filter(([k, v]) => /^\d-\d$/.test(k) && /^[01]*$/.test(v))) : {},
-    l: d.l && typeof d.l === 'object' ? d.l : {}, upd: +d.upd || 0};
+    l: d.l && typeof d.l === 'object' ? d.l : {}, upd: +d.upd || 0,
+    id: typeof d.id === 'string' && /^[a-z0-9-]{8,40}$/.test(d.id) ? d.id : null,
+    name: typeof d.name === 'string' ? d.name.slice(0, 40) : '',
+    share: !!d.share, hide: !!d.hide, opt: !!d.opt,
+    la: typeof d.la === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.la) ? d.la : ''};
 }
+const who = () => ({id: S.id, name: S.name, share: S.share, hide: S.hide, opt: S.opt, la: S.la});
+
+/* ---------- progress to the challenge sheet (name, points, days — never the ticks themselves) ---------- */
+let pushT = null, board = null;
+function queuePush(ms) {
+  if (!API || !S.share || !S.name) return;
+  clearTimeout(pushT);
+  pushT = setTimeout(pushNow, ms == null ? 4000 : ms);
+}
+async function pushNow() {
+  clearTimeout(pushT); pushT = null;
+  if (!API || !S.share || !S.name) return;
+  const s = stats(), ti = todayIdx();
+  const body = {id: S.id, name: S.name, hide: !!S.hide, pts: s.pts, lv: s.lv, days: s.days, cur: s.cur, best: s.best,
+    pages: s.pages, lessons: s.lessons, start: S.start || '', day: ti == null ? 0 : ti + 1, la: S.la || '', wk: s.wk.map(w => w.pct)};
+  try { await fetch(API, {method: 'POST', body: JSON.stringify(body), keepalive: true}); } catch (e) { return; }
+  loadBoard();
+}
+async function unshare() {
+  if (!API || !S.id) return;
+  try { await fetch(API, {method: 'POST', body: JSON.stringify({id: S.id, del: true}), keepalive: true}); } catch (e) {}
+  board = null; loadBoard();
+}
+async function loadBoard() {
+  if (!API) return;
+  try {
+    const r = await fetch(`${API}?a=top&id=${encodeURIComponent(S.id || '')}`);
+    const d = await r.json();
+    if (d && Array.isArray(d.top)) { board = d; renderBoard(); }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pushT) pushNow(); });
 const RO_MSG = 'حسابك يقدر يفتح التحدي بس مش يحفظ عليه أونلاين، فتقدمك بيتحفظ على الموبايل أو المتصفح ده. خليك فاتح من نفس الجهاز عشان تلاقي علاماتك.';
 function goLocal(msg, keep) {
   C.mode = 'local'; C.dirty = false;
@@ -401,6 +468,8 @@ async function boot() {
   const c = window.claude;
   if (!c || typeof c.use !== 'function') {
     C.standalone = true; goLocal(null); backupNudge();
+    if (!S.id) { S.id = newId(); cache.set(); }
+    queuePush(1500); loadBoard();
     try { if (navigator.serviceWorker && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
     return;
@@ -511,6 +580,31 @@ function renderWeek() {
     <p class="wnote">كل البرامج والمحاضرات للمهندس علاء حامد. اليوم الكامل (كل الأوراد ما عدا الإضافي) عليه +20، والأسبوع الكامل عليه +100.</p>`;
 }
 
+function renderBoard() {
+  const el = $('#board');
+  if (!API || !S.start) { el.hidden = true; return; }
+  let html = '';
+  if (!S.name && !S.opt) {
+    html = `<form class="join" id="joinForm"><h2>انضم لترتيب التحدي</h2>
+      <p>اكتب اسمك عشان تظهر في ترتيب أعلى 10، ومشرف التحدي يتابع معاك ويشجعك.</p>
+      <input class="inp" id="jName" maxlength="40" autocomplete="name" placeholder="اسمك">
+      <label class="chk"><input type="checkbox" id="jShow" checked>اظهر اسمي في ترتيب أعلى 10</label>
+      <p class="priv">اللي بيوصل للمشرف: اسمك، ونقاطك، وأيامك الكاملة، والسلسلة، وآخر يوم نشاط. علاماتك نفسها بتفضل على موبايلك. تقدر توقف المشاركة من الإعدادات في أي وقت.</p>
+      <button class="gbtn" type="submit">انضم</button>
+      <button type="button" class="lnk" data-act="optout">مش عايز أشارك، كمّل على موبايلي بس</button></form>`;
+  } else if (!board || !board.top.length) {
+    if (!S.share) { el.hidden = true; return; }
+    html = `<h2>أعلى 10 في التحدي</h2><p class="muted" style="margin-top:8px">${board ? 'لسه محدش في الترتيب. كمّل أورادك وخليك أول واحد.' : 'بيحمّل الترتيب…'}</p>`;
+  } else {
+    const rows = board.top.map((r, i) => `<li class="${r.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(r.n)}</span><span class="pp"><bdi dir="ltr">${(+r.p || 0).toLocaleString('en-US')}</bdi> <small>نقطة</small></span></li>`).join('');
+    const me = board.me && board.me.rank > 10 ? `<p class="myrank">ترتيبك: <b>#${+board.me.rank}</b> من ${+board.count} مشترك</p>` : '';
+    const hid = S.share && S.hide ? '<p class="myrank">اسمك مخفي من الترتيب، وتقدر تظهره من الإعدادات.</p>' : '';
+    html = `<div class="sech" style="margin:0"><h2>أعلى 10 في التحدي</h2><span class="muted">${+board.count} مشترك</span></div><ol class="rows">${rows}</ol>${me}${hid}`;
+  }
+  el.innerHTML = html;
+  el.hidden = false;
+}
+
 function renderMedals(s) {
   const done = WEEKS.filter((w, i) => s.wk[i].pct >= 80).length;
   $('#medals').innerHTML = `<div class="sech"><h2>أوسمة الأسابيع</h2><span class="muted">${done} من 8</span></div>
@@ -523,7 +617,7 @@ function renderMedals(s) {
 
 function render() {
   const s = stats();
-  renderHero(s); renderToday(s); renderStrip(s); renderWeek(); renderMedals(s);
+  renderHero(s); renderToday(s); renderBoard(); renderStrip(s); renderWeek(); renderMedals(s);
   return s;
 }
 
@@ -547,6 +641,7 @@ function burst() {
   setTimeout(() => b.remove(), 1200);
 }
 function afterChange(before, gained) {
+  if (gained) S.la = today();
   save();
   const s = render();
   const msgs = [];
@@ -576,12 +671,13 @@ document.addEventListener('click', ev => {
   } else if (a === 'week') { ui.w = +el.dataset.w; ui.d = 1; render(); $('#week').scrollIntoView({behavior: 'smooth', block: 'start'}); }
   else if (a === 'day') { ui.d = +el.dataset.d; render(); }
   else if (a === 'go-today') { pickInitial(); render(); $('#week').scrollIntoView({behavior: 'smooth', block: 'start'}); }
+  else if (a === 'optout') { S.opt = true; save(); render(); toast('تمام، تقدمك هيفضل على موبايلك بس. تقدر تنضم من الإعدادات.'); }
   else if (a === 'settings') openSettings();
   else if (a === 'close') $('#dlg').close();
   else if (a === 'arm') { $('#warn').hidden = false; }
   else if (a === 'disarm') { $('#warn').hidden = true; }
   else if (a === 'reset') {
-    S = {start: S.start, t: {}, l: {}, upd: 0};
+    S = Object.assign({start: S.start, t: {}, l: {}, upd: 0}, who());
     save(); $('#dlg').close(); render(); toast('اتمسح التقدم. بداية جديدة، ربنا يعينك.');
   }
 });
@@ -590,9 +686,23 @@ document.addEventListener('submit', ev => {
   if (ev.target.id === 'startForm') {
     const v = $('#wStart').value || today();
     S.start = v; save(); pickInitial(); render(); toast('بسم الله، بدأ التحدي.');
+  } else if (ev.target.id === 'joinForm') {
+    const n = $('#jName').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!n) { $('#jName').focus(); return; }
+    S.name = n; S.share = true; S.hide = !$('#jShow').checked; S.opt = false;
+    if (!S.la && Object.values(S.t).some(v => v.includes('1'))) S.la = today();
+    save(); queuePush(0); render(); toast(`أهلاً يا ${n}، انضميت للتحدي.`);
   } else if (ev.target.id === 'setForm') {
     const v = $('#sStart').value;
     if (v && v !== S.start) { S.start = v; save(); pickInitial(); }
+    if (API) {
+      const n = $('#sName').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+      const sh = $('#sShare').checked && !!n, was = S.share && !!S.name;
+      S.name = n; S.hide = $('#sHide').checked;
+      if (sh) { S.share = true; S.opt = false; } else { S.share = false; if (!n) S.opt = true; }
+      save();
+      if (sh) queuePush(0); else if (was) unshare();
+    }
     $('#dlg').close(); render();
   }
 });
@@ -604,6 +714,9 @@ function openSettings() {
     : C.standalone
       ? 'تقدمك بيتحفظ لوحده جوه المتصفح ده على موبايلك، ومحدش غيرك يشوفه. لو مسحت بيانات المتصفح أو غيّرت الموبايل هيضيع، فنزّل نسخة احتياطية كل فترة واحتفظ بيها.'
       : 'بيتحفظ على الجهاز ده بس. لو فتحت الصفحة من Claude وانت مسجّل دخول هيتحفظ على حسابك.';
+  if (C.standalone && API && S.share && S.name) $('#sNote').textContent = 'علاماتك بتتحفظ على موبايلك. اسمك ونقاطك وأيامك الكاملة وآخر يوم نشاط بيوصلوا لمشرف التحدي عشان يتابع معاك. لو مسحت بيانات المتصفح أو غيّرت الموبايل، نزّل نسخة احتياطية الأول.';
+  $('#shareBox').hidden = !API;
+  if (API) { $('#sName').value = S.name || ''; $('#sShare').checked = !!(S.share && S.name); $('#sHide').checked = !!S.hide; }
   $('#bkBox').hidden = !C.standalone;
   if (C.standalone) { fillBk(); pendingR = null; $('#rWarn').hidden = true; $('#rErr').hidden = true; }
   try { $('#dlg').showModal(); } catch (e) { $('#dlg').setAttribute('open', ''); }
